@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TTG Operations — Back Office Deep Dive</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #E9EBF0;
+  color: #1A1D2E;
+  font-size: 13px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 1200px;
+  margin: 28px auto;
+  padding: 0 24px 48px;
+}
+
+/* ── HEADER ── */
+.doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 0 14px;
+  border-bottom: 3px solid #002447;
+  margin-bottom: 16px;
+}
+
+.company-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #002447;
+  opacity: 0.5;
+  margin-bottom: 4px;
+}
+
+.doc-title { font-size: 28px; font-weight: 900; color: #002447; letter-spacing: -0.03em; line-height: 1; }
+.doc-subtitle { font-size: 13px; color: #60657A; margin-top: 5px; font-style: italic; }
+
+.doc-right { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+
+.doc-badge-internal {
+  background: #4A4E68;
+  color: white;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 3px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.doc-date { font-size: 11px; color: #999; }
+
+/* ── CONTEXT BAR ── */
+.context-bar {
+  background: #002447;
+  color: rgba(255,255,255,0.8);
+  border-radius: 8px;
+  padding: 11px 18px;
+  font-size: 12px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.context-bar strong { color: white; }
+.context-sep { opacity: 0.3; }
+
+/* ── RISK ALERT ── */
+.risk-alert {
+  background: #FFF5F5;
+  border: 2px solid #D0212A;
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.risk-alert-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #A81820;
+  margin-bottom: 12px;
+}
+
+.risk-flags {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.risk-flag {
+  background: white;
+  border: 1px solid #F0C0C2;
+  border-left: 4px solid #D0212A;
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.rf-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #A81820;
+  margin-bottom: 5px;
+}
+
+.rf-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1A1D2E;
+  margin-bottom: 5px;
+}
+
+.rf-detail {
+  font-size: 11.5px;
+  color: #555;
+  line-height: 1.5;
+}
+
+.rf-impact {
+  margin-top: 7px;
+  font-size: 11px;
+  color: #A81820;
+  font-style: italic;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+/* ── CURRENT TEAM ── */
+.team-section {
+  margin-bottom: 16px;
+}
+
+.section-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #888;
+  margin-bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #dde0ea;
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.team-card {
+  background: white;
+  border: 1.5px solid #e4e7f0;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: 0 1px 5px rgba(0,0,0,0.05);
+}
+
+.tc-header {
+  padding: 10px 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tc-icon { font-size: 15px; }
+
+.tc-role {
+  font-size: 11.5px;
+  font-weight: 800;
+  flex: 1;
+  line-height: 1.3;
+}
+
+.tc-body {
+  padding: 10px 13px;
+  border-top: 1px solid #edf0f6;
+}
+
+.tc-detail {
+  font-size: 11.5px;
+  color: #3C4060;
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+
+.tc-risk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 12px;
+  margin-top: 2px;
+}
+
+.risk-high   { background: #FDECEA; color: #B01A14; }
+.risk-medium { background: #FFF3E0; color: #9A5500; }
+.risk-low    { background: #E6F4EC; color: #145B3A; }
+.risk-vendor { background: #EEF2FB; color: #2B469A; }
+
+/* Card header colors */
+.tc-director .tc-header  { background: #EBF1FB; color: #0D4A96; }
+.tc-manager .tc-header   { background: #FEF2EB; color: #A83C0C; }
+.tc-coord .tc-header     { background: #F4F0FF; color: #4A3898; border: 1.5px dashed #C4B8F0; }
+.tc-acct .tc-header      { background: #EBF5EF; color: #0E5D38; }
+
+.tc-coord { border: 1.5px dashed #C4B8F0; }
+.tc-coord .tc-body { background: #FDFCFF; }
+
+.not-yet-hired {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #9984D8;
+  margin-bottom: 6px;
+}
+
+/* ── FUNCTION TASK MAP ── */
+.fn-map-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.fn-section {
+  background: white;
+  border: 1.5px solid #e4e7f0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 5px rgba(0,0,0,0.05);
+}
+
+.fn-section-header {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.fn-section-icon { font-size: 15px; }
+
+.fn-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  flex: 1;
+}
+
+.fn-risk-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rb-high   { background: rgba(208,33,42,0.15); color: #A81820; }
+.rb-medium { background: rgba(184,101,10,0.15); color: #9A5500; }
+.rb-low    { background: rgba(20,112,72,0.15); color: #126040; }
+
+/* Header accent colors */
+.fh-cx       { background: #FEF2EB; color: #A83C0C; }
+.fh-revops   { background: #FFF8E8; color: #956000; }
+.fh-people   { background: #EBF7F2; color: #11664A; }
+.fh-biz      { background: #F0EBFF; color: #4A3898; }
+.fh-learn    { background: #FDE9EC; color: #971222; }
+.fh-comp     { background: #EEF3F9; color: #1D3C68; }
+
+.fn-section-body { padding: 0; }
+
+.fn-task-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 14px;
+  border-top: 1px solid #f0f1f6;
+  font-size: 12px;
+  color: #3C4060;
+}
+
+.fn-task-row:first-child { border-top: none; }
+
+.fn-task-name { line-height: 1.4; }
+
+.owner-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ot-director { background: #EBF1FB; color: #0D4A96; }
+.ot-manager  { background: #FEF2EB; color: #A83C0C; }
+.ot-coord    { background: #F4F0FF; color: #4A3898; }
+.ot-acct     { background: #EBF5EF; color: #0E5D38; }
+.ot-both     { background: #F8F4FF; color: #5A3EA0; }
+.ot-shared   { background: #F4F5F9; color: #4A4E68; }
+
+.at-risk-flag {
+  font-size: 12px;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+/* 25M Progression bar */
+.fn-progression {
+  background: #F7F8FC;
+  border-top: 1px dashed #dde0ea;
+  padding: 8px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.prog-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #1D9E75;
+  white-space: nowrap;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.prog-text {
+  font-size: 11.5px;
+  color: #555;
+  line-height: 1.45;
+}
+
+/* ── WHAT BREAKS TABLE ── */
+.breaks-section {
+  background: white;
+  border: 1.5px solid #e4e7f0;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 5px rgba(0,0,0,0.05);
+}
+
+.breaks-header {
+  background: #1A1D2E;
+  color: white;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.breaks-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.breaks-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.breaks-table th {
+  background: #F4F5F9;
+  padding: 8px 14px;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #777;
+  border-bottom: 1px solid #e4e7f0;
+}
+
+.breaks-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #edf0f6;
+  font-size: 12px;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.breaks-table tr:last-child td { border-bottom: none; }
+
+.scenario-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.sp-red    { background: #FDECEA; color: #B01A14; }
+.sp-orange { background: #FFF3E0; color: #9A5500; }
+
+.breaks-impact { color: #3C4060; }
+
+.break-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.break-chip {
+  background: #F4F5F9;
+  border: 1px solid #dde1ea;
+  border-radius: 4px;
+  padding: 1px 7px;
+  font-size: 11px;
+  color: #555;
+}
+
+.mitigation {
+  font-size: 11.5px;
+  color: #126040;
+  font-style: italic;
+}
+
+/* ── PATH TO 25M ── */
+.path-section {
+  background: white;
+  border: 1.5px solid #e4e7f0;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 5px rgba(0,0,0,0.05);
+}
+
+.path-header {
+  background: #002447;
+  color: white;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.path-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.path-phases {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: stretch;
+  gap: 0;
+}
+
+.phase {
+  padding: 16px 18px;
+}
+
+.phase-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 4px;
+  color: #bbb;
+  font-size: 24px;
+  background: #FAFBFD;
+  border-left: 1px solid #edf0f6;
+  border-right: 1px solid #edf0f6;
+}
+
+.phase + .phase { border-left: 1px solid #edf0f6; }
+
+.phase-tag {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
+}
+
+.pt-now   { color: #D0212A; }
+.pt-mid   { color: #C44C1E; }
+.pt-scale { color: #126040; }
+
+.phase-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #1A1D2E;
+  margin-bottom: 4px;
+}
+
+.phase-rev {
+  font-size: 11px;
+  color: #888;
+  margin-bottom: 12px;
+  font-style: italic;
+}
+
+.phase-roles { list-style: none; padding: 0; margin: 0; }
+
+.phase-roles li {
+  font-size: 12px;
+  color: #3C4060;
+  padding: 4px 0;
+  padding-left: 16px;
+  position: relative;
+  border-bottom: 1px solid #f0f1f6;
+  line-height: 1.4;
+}
+
+.phase-roles li:last-child { border-bottom: none; }
+
+.phase-roles li::before {
+  content: '›';
+  position: absolute;
+  left: 3px;
+  color: #bbb;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.phase-roles li strong { color: #1A1D2E; }
+
+.phase-note {
+  font-size: 11px;
+  color: #888;
+  font-style: italic;
+  margin-top: 10px;
+  border-top: 1px dashed #eee;
+  padding-top: 8px;
+  line-height: 1.5;
+}
+
+.priority-flag {
+  background: #FDECEA;
+  color: #B01A14;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 8px;
+  display: inline-block;
+  margin-left: 4px;
+}
+
+.new-flag {
+  background: #E4EFF8;
+  color: #0A4A8C;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 8px;
+  display: inline-block;
+  margin-left: 4px;
+}
+
+/* ── FOOTER ── */
+.doc-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #aaa;
+  padding-top: 14px;
+  border-top: 1px solid #cdd0da;
+}
+
+/* Legend */
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: white;
+  border: 1px solid #e4e7f0;
+  border-radius: 7px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.legend-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #999;
+  margin-right: 6px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #555;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ── PRIORITY INITIATIVE ── */
+.initiative-box {
+  background: white;
+  border: 2px solid #002447;
+  border-left: 6px solid #D85A30;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+}
+
+.initiative-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #D85A30;
+  margin-bottom: 6px;
+}
+
+.initiative-title {
+  font-size: 17px;
+  font-weight: 900;
+  color: #002447;
+  margin-bottom: 8px;
+  letter-spacing: -0.01em;
+}
+
+.initiative-body {
+  font-size: 12.5px;
+  color: #3C4060;
+  line-height: 1.55;
+  margin-bottom: 12px;
+}
+
+.initiative-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.initiative-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.initiative-chip {
+  background: #EBF1FB;
+  color: #0D4A96;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+
+.initiative-owner {
+  font-size: 11.5px;
+  color: #555;
+}
+
+.initiative-owner strong { color: #1A1D2E; }
+
+@media print {
+  body { background: white; }
+  .page { margin: 0; padding: 16px; max-width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── HEADER ── -->
+  <div class="doc-header">
+    <div>
+      <div class="company-name">Technical Talent Group &nbsp;·&nbsp; Internal Planning</div>
+      <div class="doc-title">Operations — Back Office Deep Dive</div>
+      <div class="doc-subtitle">Zoomed-in view of Operations: task ownership, continuity risk, and path to $25M</div>
+    </div>
+    <div class="doc-right">
+      <div class="doc-badge-internal">Internal Use</div>
+      <div class="doc-date">July 2026</div>
+    </div>
+  </div>
+
+  <!-- ── CONTEXT BAR ── -->
+  <div class="context-bar">
+    <strong>Scope:</strong> Back Office / Operations only
+    <span class="context-sep">|</span>
+    <strong>Current capacity:</strong> 2 in-house roles + 1 outsourced accounting
+    <span class="context-sep">|</span>
+    <strong>Target:</strong> $10M → $25M (~2.5× growth)
+    <span class="context-sep">|</span>
+    <strong>Horizon:</strong> 9–18 months to structural inflection
+  </div>
+
+  <!-- ── PRIORITY INITIATIVE ── -->
+  <div class="initiative-box">
+    <div class="initiative-eyebrow">🎯 Q3–Q4 2026 — Priority Initiative</div>
+    <div class="initiative-title">Technology Ecosystem Implementation</div>
+    <div class="initiative-body">Current systems are fragmented and siloed — CRM, ATS, onboarding, and payroll operate independently with manual handoffs between them, creating data gaps, duplicated entry, and limited visibility across the contractor lifecycle. Vetting, selecting, and implementing a unified tech ecosystem is the single largest operational objective for the next two quarters. This initiative touches every function in the map below.</div>
+    <div class="initiative-meta">
+      <div class="initiative-chips">
+        <span class="initiative-chip">CRM</span>
+        <span class="initiative-chip">ATS</span>
+        <span class="initiative-chip">Onboarding Platform</span>
+        <span class="initiative-chip">Payroll System</span>
+        <span class="initiative-chip">System Integration</span>
+        <span class="initiative-chip">Data Migration</span>
+      </div>
+      <div class="initiative-owner">Owned by: <strong>Director of Operations</strong> &nbsp;·&nbsp; Cross-functional impact: Sales, Recruiting, Finance, Operations</div>
+    </div>
+  </div>
+
+  <!-- ── CURRENT TEAM ── -->
+  <div class="section-label">Current Operations Team</div>
+  <div class="team-grid" style="margin-bottom: 16px;">
+
+    <div class="team-card tc-director">
+      <div class="tc-header">
+        <span class="tc-icon">🧭</span>
+        <span class="tc-role">Director of Operations</span>
+      </div>
+      <div class="tc-body">
+        <div class="tc-detail">Strategy, systems, vendors, reporting, process improvement. HR/risk oversight transitioning to Manager. Q3–Q4 focus: lead technology ecosystem evaluation &amp; implementation.</div>
+      </div>
+    </div>
+
+    <div class="team-card tc-manager">
+      <div class="tc-header">
+        <span class="tc-icon">⚙️</span>
+        <span class="tc-role">Onboarding &amp; Operations Manager</span>
+      </div>
+      <div class="tc-body">
+        <div class="tc-detail">Transitioning toward HR &amp; risk ownership — employee relations, benefits, workers comp, FMLA, compliance oversight. Contractor execution tasks shifting to Coordinator hire.</div>
+        <span class="tc-risk-tag risk-medium">→ Evolving role: execution → HR &amp; risk</span>
+      </div>
+    </div>
+
+    <div class="team-card tc-coord">
+      <div class="tc-header">
+        <span class="tc-icon">📋</span>
+        <span class="tc-role">Operations Coordinator</span>
+      </div>
+      <div class="tc-body">
+        <div class="not-yet-hired">— Not Yet Hired —</div>
+        <div class="tc-detail">Contractor onboarding, compliance processing, timecard collection &amp; payroll coordination, day-to-day contractor support. Frees Manager to absorb HR &amp; risk duties from Director.</div>
+        <span class="tc-risk-tag risk-medium">⏳ Priority hire — key to redistributing workload</span>
+      </div>
+    </div>
+
+    <div class="team-card tc-acct">
+      <div class="tc-header">
+        <span class="tc-icon">📒</span>
+        <span class="tc-role">Outsourced Accounting Firm</span>
+      </div>
+      <div class="tc-body">
+        <div class="tc-detail">Handles bookkeeping, AP/AR processing, financial statements, tax prep. Vendor relationship managed by Director.</div>
+        <span class="tc-risk-tag risk-low">✓ Stable — vendor contract</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── LEGEND ── -->
+  <div class="legend">
+    <span class="legend-label">Owner Key</span>
+    <span class="legend-item"><span style="display:inline-block;background:#EBF1FB;color:#0D4A96;font-size:10px;font-weight:700;padding:1px 7px;border-radius:8px;">Director</span> Director of Operations</span>
+    <span class="legend-item"><span style="display:inline-block;background:#FEF2EB;color:#A83C0C;font-size:10px;font-weight:700;padding:1px 7px;border-radius:8px;">Ops Mgr</span> Operations Manager</span>
+    <span class="legend-item"><span style="display:inline-block;background:#F4F0FF;color:#4A3898;font-size:10px;font-weight:700;padding:1px 7px;border-radius:8px;">Coord</span> Coordinator (future)</span>
+    <span class="legend-item"><span style="display:inline-block;background:#EBF5EF;color:#0E5D38;font-size:10px;font-weight:700;padding:1px 7px;border-radius:8px;">Outsourced</span> Accounting Firm</span>
+  </div>
+
+  <!-- ── FUNCTION TASK MAP ── -->
+  <div class="section-label">Operations Function Task Map</div>
+  <div class="fn-map-grid">
+
+    <!-- CONTRACTOR SUCCESS -->
+    <div class="fn-section">
+      <div class="fn-section-header fh-cx">
+        <span class="fn-section-icon">🤝</span>
+        <span class="fn-section-title">Contractor Success &amp; Onboarding</span>
+        
+      </div>
+      <div class="fn-section-body">
+        <div class="fn-task-row"><span class="fn-task-name">New contractor onboarding (I-9, E-Verify, paperwork)</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Client onboarding — badging, safety, compliance setup</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Assignment changes &amp; contractor transitions</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Day-to-day contractor support &amp; questions</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Contractor retention — check-ins, issue escalation</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Onboarding QA &amp; compliance verification</span><span class="owner-tag ot-coord">Coord</span></div>
+      </div>
+      <div class="fn-progression">
+        <span class="prog-label">→ $25M</span>
+        <span class="prog-text">Back-Office/Compliance Lead owns all onboarding &amp; contractor ops. Volume: ~160+ starts/yr. Coordinator role grows into this lead position.</span>
+      </div>
+    </div>
+
+    <!-- REVENUE OPERATIONS -->
+    <div class="fn-section">
+      <div class="fn-section-header fh-revops">
+        <span class="fn-section-icon">💰</span>
+        <span class="fn-section-title">Revenue Operations &amp; Payroll</span>
+        
+      </div>
+      <div class="fn-section-body">
+        <div class="fn-task-row"><span class="fn-task-name">Timecard collection &amp; payroll coordination</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Payroll processing</span><span class="owner-tag ot-acct">Outsourced</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Billing &amp; invoice generation</span><span class="owner-tag ot-acct">Outsourced</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">AP / AR &amp; collections</span><span class="owner-tag ot-acct">Outsourced</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Spread analysis &amp; margin reporting</span><span class="owner-tag ot-director">Director</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Revenue reporting &amp; KPI tracking</span><span class="owner-tag ot-director">Director</span></div>
+      </div>
+      <div class="fn-progression">
+        <span class="prog-label">→ $25M</span>
+        <span class="prog-text">Finance &amp; Revenue Ops Lead (in-house) takes over coordination from outsourced firm; outsourced bookkeeping vendor likely retained for core processing.</span>
+      </div>
+    </div>
+
+    <!-- COMPLIANCE -->
+    <div class="fn-section">
+      <div class="fn-section-header fh-comp">
+        <span class="fn-section-icon">🛡️</span>
+        <span class="fn-section-title">Compliance &amp; Back-Office Ticket Queue</span>
+        
+      </div>
+      <div class="fn-section-body">
+        <div class="fn-task-row"><span class="fn-task-name">I-9 / E-Verify — time-sensitive, federally required</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Client-specific compliance requirements (drug, background, safety)</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Workers comp / OSHA incidents &amp; reporting</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">PSL approvals &amp; sick leave compliance</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Back-office ticket queue resolution</span><span class="owner-tag ot-coord">Coord</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Contracts review &amp; compliance audits</span><span class="owner-tag ot-director">Director</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Insurance — workers comp, liability, certificates</span><span class="owner-tag ot-director">Director</span></div>
+      </div>
+      <div class="fn-progression">
+        <span class="prog-label">→ $25M</span>
+        <span class="prog-text">Back-Office/Compliance Lead owns all of this. No single-person dependency on time-critical federal deadlines.</span>
+      </div>
+    </div>
+
+    <!-- PEOPLE OPS -->
+    <div class="fn-section">
+      <div class="fn-section-header fh-people">
+        <span class="fn-section-icon">👥</span>
+        <span class="fn-section-title">People Operations &amp; Internal HR</span>
+        
+      </div>
+      <div class="fn-section-body">
+        <div class="fn-task-row"><span class="fn-task-name">New internal hire onboarding</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Benefits enrollment &amp; administration</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">PTO tracking &amp; policy management</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Employee relations &amp; issue resolution</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">FMLA &amp; leave management</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Employment agreements &amp; offer letters</span><span class="owner-tag ot-both">Both</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Benefits broker coordination (vendor)</span><span class="owner-tag ot-director">Director</span></div>
+      </div>
+      <div class="fn-progression">
+        <span class="prog-label">→ $25M</span>
+        <span class="prog-text">HR &amp; Enablement Lead owns all internal people ops. Manager role evolves directly into this position as headcount grows.</span>
+      </div>
+    </div>
+
+    <!-- BUSINESS EXCELLENCE -->
+    <div class="fn-section">
+      <div class="fn-section-header fh-biz">
+        <span class="fn-section-icon">📈</span>
+        <span class="fn-section-title">Business Excellence &amp; Process Improvement</span>
+        
+      </div>
+      <div class="fn-section-body">
+        <div class="fn-task-row"><span class="fn-task-name">SOP development &amp; documentation</span><span class="owner-tag ot-director">Director</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Process improvement initiatives</span><span class="owner-tag ot-director">Director</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Automation &amp; tech stack management</span><span class="owner-tag ot-director">Director</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">KPI dashboards &amp; reporting infrastructure</span><span class="owner-tag ot-director">Director</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Vendor management (IT/MSP, bookkeeping, broker)</span><span class="owner-tag ot-director">Director</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Data hygiene &amp; system integrity (Bullhorn, Asana)</span><span class="owner-tag ot-director">Director</span></div>
+      </div>
+      <div class="fn-progression">
+        <span class="prog-label">→ $25M</span>
+        <span class="prog-text">Director role shifts from owner-operator to strategy-only. Finance Lead, Back-Office Lead, and HR Lead each own process improvement within their lane.</span>
+      </div>
+    </div>
+
+    <!-- LEARNING & ENABLEMENT -->
+    <div class="fn-section">
+      <div class="fn-section-header fh-learn">
+        <span class="fn-section-icon">🎓</span>
+        <span class="fn-section-title">Learning, Enablement &amp; QBR Support</span>
+        
+      </div>
+      <div class="fn-section-body">
+        <div class="fn-task-row"><span class="fn-task-name">Recruiter &amp; sales playbooks / SOPs</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Training programs &amp; curriculum</span><span class="owner-tag ot-both">Both</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">SharePoint / knowledge base maintenance</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">QBR data pulls &amp; reporting support</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">Event coordination &amp; travel management</span><span class="owner-tag ot-manager">Ops Mgr</span></div>
+        <div class="fn-task-row"><span class="fn-task-name">New hire orientation (internal team)</span><span class="owner-tag ot-director">Director</span></div>
+      </div>
+      <div class="fn-progression">
+        <span class="prog-label">→ $25M</span>
+        <span class="prog-text">HR &amp; Enablement Lead owns training/playbooks. Ops Admin/Coordinator takes over QBR support, event/travel admin. Director focuses on curriculum strategy only.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── PATH TO $25M ── -->
+  <div class="section-label">Staffing Progression — Now to $25M</div>
+  <div class="path-section">
+    <div class="path-header">
+      <span>🗺️</span>
+      <span class="path-title">Three-Phase Build-Out</span>
+    </div>
+    <div class="path-phases">
+
+      <div class="phase">
+        <div class="phase-tag pt-now">Now — Stabilize</div>
+        <div class="phase-title">~$10M</div>
+        <div class="phase-rev">3 roles + 1 VA + outsourced accounting</div>
+        <ul class="phase-roles">
+          <li><strong>Director of Operations</strong> — strategy, oversight, vendors, process improvement, tech ecosystem lead</li>
+          <li><strong>Ops Manager</strong> — transitioning to HR &amp; risk: employee relations, benefits, workers comp, FMLA</li>
+          <li><strong>Ops Coordinator <span class="priority-flag">HIRE NOW</span></strong> — contractor onboarding, compliance processing, timecards, contractor support</li>
+          <li><strong>Outsourced Accounting</strong> — payroll, billing, AP/AR</li>
+          <li><strong>VA (contract)</strong> — marketing content production only</li>
+        </ul>
+        <div class="phase-note">⚡ Immediate priorities: Hire Coordinator and begin SOP documentation to distribute institutional knowledge across roles. Tech ecosystem selection underway.</div>
+      </div>
+
+      <div class="phase-arrow">→</div>
+
+      <div class="phase">
+        <div class="phase-tag pt-mid">6–18 Months — Build Coverage</div>
+        <div class="phase-title">~$15–18M</div>
+        <div class="phase-rev">4 in-house roles + outsourced accounting</div>
+        <ul class="phase-roles">
+          <li><strong>Director of Operations</strong> — strategy-focused; tech ecosystem live and optimized</li>
+          <li><strong>Back-Office / Compliance Lead</strong> — evolves from Manager role; owns all compliance &amp; contractor ops</li>
+          <li><strong>Ops Coordinator</strong> — now trained, taking on expanded scope</li>
+          <li><strong>Outsourced Accounting</strong> — retained; scope may expand</li>
+          <li><strong>VA (contract)</strong> — marketing content production continues</li>
+        </ul>
+        <div class="phase-note">📌 Tech ecosystem should be fully implemented by this phase — fragmented systems replaced, manual handoffs eliminated, and the team operating with clean data across all functions.</div>
+      </div>
+
+      <div class="phase-arrow">→</div>
+
+      <div class="phase">
+        <div class="phase-tag pt-scale">$25M — Full Structure</div>
+        <div class="phase-title">~$25M</div>
+        <div class="phase-rev">5 in-house roles + VA + outsourced accounting</div>
+        <ul class="phase-roles">
+          <li><strong>Director of Operations</strong> — strategy, oversight, executive function only</li>
+          <li><strong>Finance &amp; Revenue Ops Lead <span class="new-flag">New</span></strong> — payroll, billing, AR, margin</li>
+          <li><strong>Back-Office / Compliance Lead</strong> — contractor ops, compliance, systems</li>
+          <li><strong>HR &amp; Enablement Lead <span class="new-flag">New</span></strong> — internal HR + training</li>
+          <li><strong>Ops Admin / Coordinator</strong> — event/travel, QBR support, team admin</li>
+          <li><strong>VA (contract)</strong> — marketing content production continues</li>
+        </ul>
+        <div class="phase-note">✅ At this stage, no single person holds more than one major function. The Director is a strategic operator, not an executor. Each function has a dedicated lead with clear ownership and coverage.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <div class="doc-footer">
+    <div>Technical Talent Group &nbsp;·&nbsp; Operations Back Office Planning &nbsp;·&nbsp; Internal Use Only</div>
+    <div>July 2026</div>
+  </div>
+
+</div>
+</body>
+</html>
